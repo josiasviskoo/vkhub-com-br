@@ -38,16 +38,16 @@
 <!-- PIXEL META -->
 
 <script>
-  /* LINKS DE CHECKOUT: cole aqui, vale para todos os botões da página.
-     Enquanto estiver vazio, o botão abre o WhatsApp com o pedido já escrito. */
-  var CHECKOUT_FISICO  = "";  /* livro impresso, R$ 67 */
+  /* CHECKOUT DO DIGITAL: vale para todos os botões "Quero o digital" */
   var CHECKOUT_DIGITAL = "https://pay.kiwify.com.br/PcoGQjQ";  /* versão digital, R$ 37 */
 
   /* FRETE DO IMPRESSO, em reais (use ponto: 26.90). Vale para o Brasil todo.
-     "dias" é o prazo em dias úteis depois da postagem. */
+     "dias" é o prazo em dias úteis depois da postagem.
+     "link" é o checkout com o TOTAL (livro + frete). Com os links vazios,
+     o pedido vai para o WhatsApp. Preencha os dois juntos. */
   var FRETE = [
-    { nome: "PAC",   valor: 26.90, dias: 6 },
-    { nome: "SEDEX", valor: 31.60, dias: 2 }
+    { nome: "PAC",   valor: 26.90, dias: 6, link: "" },
+    { nome: "SEDEX", valor: 31.60, dias: 2, link: "" }
   ];
 </script>
 
@@ -402,14 +402,15 @@ footer{padding-bottom:110px}
 <script>
 (function () {
   /* Botões de compra: usa o checkout quando houver; senão fica o WhatsApp */
-  var links = { fisico: CHECKOUT_FISICO, digital: CHECKOUT_DIGITAL };
+  var freteComLink = FRETE.every(function (f) { return f.link; });
+  var links = { fisico: freteComLink ? "#frete" : "", digital: CHECKOUT_DIGITAL };
   var notas = {
-    fisico: "Pagamento em ambiente seguro. Frete e prazo aparecem antes de você pagar.",
+    fisico: "Calcule o frete para liberar o pagamento. Informe o endereço completo no checkout.",
     digital: "Pagamento pela Kiwify, com Pix, cartão ou boleto. O acesso chega no seu e-mail."
   };
   document.querySelectorAll("[data-compra]").forEach(function (a) {
     var l = links[a.dataset.compra];
-    if (l) a.href = l; else { a.target = "_blank"; a.rel = "noopener"; }
+    if (l) { a.href = l; a.removeAttribute("target"); } else { a.target = "_blank"; a.rel = "noopener"; }
   });
   document.querySelectorAll("[data-nota]").forEach(function (p) {
     if (links[p.dataset.nota]) p.textContent = notas[p.dataset.nota];
@@ -419,7 +420,7 @@ footer{padding-bottom:110px}
   var LIVRO = 67;
   var form = document.getElementById("frete"), cep = document.getElementById("cep"), res = document.getElementById("frete-res");
   var pedido = document.querySelector('.ed-f [data-compra="fisico"]');
-  var zapPadrao = pedido.href, consulta = 0;
+  var zapPadrao = pedido.getAttribute("href"), consulta = 0;
   function reais(v) { return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
   function zap(t) { return "https://wa.me/5516993438187?text=" + encodeURIComponent(t); }
   function linha(texto, forte) {
@@ -445,7 +446,17 @@ footer{padding-bottom:110px}
     var n = cep.value.replace(/\D/g, "").slice(0, 8);
     cep.value = n.length > 5 ? n.slice(0, 5) + "-" + n.slice(5) : n;
     consulta++; res.textContent = "";
-    if (!CHECKOUT_FISICO) pedido.href = zapPadrao;
+    pedido.href = zapPadrao;
+  });
+  /* Com checkout, o botão do impresso só vai para o pagamento depois do frete */
+  document.querySelectorAll('[data-compra="fisico"]').forEach(function (a) {
+    a.addEventListener("click", function (ev) {
+      if (a.getAttribute("href") !== "#frete") return;
+      ev.preventDefault();
+      form.scrollIntoView({ block: "center" });
+      cep.focus({ preventScroll: true });
+      if (a === pedido) { res.textContent = ""; linha("Digite o seu CEP e toque em Calcular."); }
+    });
   });
   form.addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -463,7 +474,7 @@ footer{padding-bottom:110px}
       var total = document.createElement("strong");
       function escolhe(f) {
         total.textContent = "Total com o livro: " + reais(LIVRO + f.valor);
-        if (!CHECKOUT_FISICO) pedido.href = zap(msg + " Envio por " + f.nome + ": " + reais(f.valor) + ". Total: " + reais(LIVRO + f.valor) + ".");
+        pedido.href = freteComLink ? f.link : zap(msg + " Envio por " + f.nome + ": " + reais(f.valor) + ". Total: " + reais(LIVRO + f.valor) + ".");
       }
       FRETE.forEach(function (f, i) {
         var lb = document.createElement("label"), rd = document.createElement("input"), nm = document.createElement("span"), vl = document.createElement("b");
